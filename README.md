@@ -88,7 +88,7 @@ ros2 launch kiss_icp odometry.launch.py topic:=/rslidar_points visualize:=true
 * `/odometry` → Araç pozisyonu
 * `/kiss/local_map` → Anlık harita
 
-![KISS ICP](goruntuler/kiss_icp_1.png)
+![KISS ICP](goruntuler/kiss_icp(1).png)
 
 ### RViz Görsel Ayarları
 
@@ -139,11 +139,11 @@ benim_haritam_XXX.pcd
 
 CloudCompare açılır ve `.pcd` dosyası içeri alınır.
 
-![CloudCompare](goruntuler/cloudcompare.png)
+![CloudCompare](goruntuler/CloudCompreArayuz.png)
 
 ### Segment (Makas) Aracı
 
-![Makas](goruntuler/makas.png)
+![Makas](goruntuler/Makas(Segment).png)
 
 ### Temizlik Kuralları
 
@@ -217,7 +217,7 @@ ros2 launch robotaksi_navigasyon.launch.py
 rviz2
 ```
 
-![RViz](goruntuler/rviz_harita.png)
+![RViz](goruntuler/rivzharita.png)
 
 ### RViz Ayarları
 
@@ -233,7 +233,7 @@ rviz2
 
 ## ⚠️ Harita Görünmüyorsa (QoS Sorunu)
 
-![Harita Yok](goruntuler/rviz_harita_yok.png)
+![Harita Yok](goruntuler/haritasizrivz.png)
 
 ### Çözüm
 
@@ -243,7 +243,7 @@ rviz2
 Volatile  →  Transient Local
 ```
 
-![Harita Var](goruntuler/rviz_harita_var.png)
+![Harita Var](goruntuler/haritalirivz.png)
 
 ---
 
