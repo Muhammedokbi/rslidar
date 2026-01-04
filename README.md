@@ -47,7 +47,7 @@ ros2 launch rslidar_sdk start.py
 * Terminalde LiDAR veri akışı logları
 * LiDAR fiziksel olarak dönmeye başlar
 
-![RViz Lidar](goruntuler/rviz.png)
+![RViz Lidar](goruntuler/rivz.png)
 
 ### ⚠️ Olası RViz Uyarısı (Normaldir)
 
