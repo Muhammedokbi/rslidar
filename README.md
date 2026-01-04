@@ -1,118 +1,265 @@
-adim 1.İlk aşamada, Lidar donanımı ile ROS 2 ağı arasındaki veri akışı başlatılır. Bu işlem, Ethernet üzerinden gelen UDP paketlerini sensor_msgs/PointCloud2 formatına dönüştürür.
+# ROS 2 + LiDAR SLAM ve Harita Üretim Kılavuzu
 
-Terminal Komutu:
-Bash
+Bu doküman, **RSLiDAR + ROS 2 + KISS-ICP** kullanarak canlı harita üretme, kaydetme, temizleme ve RViz üzerinde tekrar kullanma sürecini **GitHub uyumlu README.md** formatında anlatır.
 
+> 📌 Bu dosyayı **direkt kopyala–yapıştır** yaparak GitHub `README.md` içine koyabilirsin.
+
+---
+
+## 📂 Proje Klasör Yapısı
+
+```text
+YAPTIM/
+├─ catkin_ws          # RSLiDAR SDK
+├─ ros2_ws            # KISS-ICP workspace
+├─ harita_cikti       # .pcd / .xyz / .pgm çıktılar
+├─ goruntuler         # README'de kullanılan görseller
+│   ├─ rviz.png
+│   ├─ kiss_icp.png
+│   ├─ kiss_icp_1.png
+│   ├─ cloudcompare.png
+│   ├─ makas.png
+│   ├─ onay.png
+│   ├─ ornek.png
+│   ├─ ciktiDosyalar.png
+│   ├─ rviz_harita.png
+│   ├─ rviz_harita_yok.png
+│   └─ rviz_harita_var.png
+└─ README.md
+```
+
+---
+
+## 1️⃣ LiDAR → ROS 2 Veri Akışı
+
+Bu aşamada LiDAR donanımından Ethernet (UDP) ile gelen paketler `sensor_msgs/PointCloud2` formatına dönüştürülür.
+
+### Terminal Komutu
+
+```bash
 cd ~/catkin_ws
 source install/setup.bash
 ros2 launch rslidar_sdk start.py
+```
 
-Beklenen Çıktı: Terminalde veri akışının başladığına dair loglar ve Lidar'ın dönmeye başlaması.
-goruntu:rivz.png
-beklenen hattalar: [rviz2-2] [INFO] [1767525908.496360374] [rviz2.rviz]: Message Filter dropping message: frame 'lidar_link' at time 1767525907.367 for reason 'discarding message because the queue is full'
-benzeri bir hatta da Global Options dan fixed frame yazan yerde rslidar yaziyo oraya lidar_link yazilmasi lazim yada kendi lidar dosyanin ayarina gore catkin_ws/src/rslidar_sdk/config$ kismindan config.yaml dosyasindan ayarlanmali 
+### Beklenen Çıktı
 
-Adım 2. Lidar Odometrisi ve Haritalama (SLAM Backend)
+* Terminalde LiDAR veri akışı logları
+* LiDAR fiziksel olarak dönmeye başlar
 
-Aracın anlık konumunu (X, Y, Z, Roll, Pitch, Yaw) hesaplamak için KISS-ICP algoritması kullanılır. Bu algoritma, ardışık lazer taramalarını eşleştirerek aracın hareketini (Ego-Motion) kestirir.
+![RViz Lidar](goruntuler/rviz.png)
 
-Terminal Komutu:
-Bash
+### ⚠️ Olası RViz Uyarısı (Normaldir)
 
+```text
+Message Filter dropping message: frame 'lidar_link' ... queue is full
+```
+
+### Çözüm
+
+* **RViz → Global Options → Fixed Frame**
+* `lidar_link` olarak ayarla
+
+Alternatif olarak:
+
+```bash
+catkin_ws/src/rslidar_sdk/config/config.yaml
+```
+
+Dosyasından frame adını kontrol et.
+
+---
+
+## 2️⃣ LiDAR Odometrisi ve Haritalama (KISS-ICP)
+
+Bu adımda **KISS-ICP**, ardışık LiDAR taramalarını eşleştirerek aracın anlık konumunu hesaplar.
+
+### Terminal (Yeni terminal aç!)
+
+```bash
 source /opt/ros/humble/setup.bash
 cd ~/ros2_ws
 source install/setup.bash
-# visualize:=true parametresi ile anlık harita ekrana basılır
 ros2 launch kiss_icp odometry.launch.py topic:=/rslidar_points visualize:=true
+```
 
-Teknik Detay: Bu aşamada /odometry konusu üzerinden aracın konumu yayınlanır.
-gorsel hattasi: baslattigin gibi haritalandirma baslicak fakat bu ikinci bir terminal olarak açilcak ilk derminal adim birde verilmiştir ikinci terminal adim 2 ekranda mavi çizgileri kapat ve haritayi izle point_deskew solundaki kucuk oka bas onunda gorselt verilenler gibi goruntu çikacak 
-gorsel:kiss_icp(1).png
-local_map şuan kaydettigin harita goruntusu 
-kiss_keypoints haritada olan koşeler 
-frame_deskew anlik lidar verisi 
-en iyi goruntuyu yakalamak için local_map ve kiss_keypoints açik olmasi yeterli 
-goruntu:kiss_icp.png 
-beklenen hattalar: global options daki fixed frame odom_lidar olmali 
+### Yayınlanan Konular
 
- Adım 3. Canlı Haritanın Kaydedilmesi (Map Recording)
+* `/odometry` → Araç pozisyonu
+* `/kiss/local_map` → Anlık harita
 
-KISS-ICP algoritması çalışırken ve araç hareket halindeyken oluşan harita sadece RAM üzerindedir (Uçucudur). Bu veriyi kalıcı .pcd dosyası olarak kaydetmek için özel bir kaydedici düğüm kullanılır.
+![KISS ICP](goruntuler/kiss_icp_1.png)
 
-    Ön Hazırlık: Aşağıdaki Python scripti harita_alici.py adıyla oluşturulur.
+### RViz Görsel Ayarları
 
-    Çalıştırma: KISS-ICP çalışırken (Adım 2. devam ederken) yeni bir terminalde şu komut girilir:
+* **local_map** ✅
+* **kiss_keypoints** ✅
+* **frame_deskew** ❌ (kapalı)
 
-Terminal Komutu:
+![KISS ICP Map](goruntuler/kiss_icp.png)
+
+### ⚠️ Fixed Frame Hatası
+
+* **Global Options → Fixed Frame**
+* `odom_lidar` olmalı
+
+---
+
+## 3️⃣ Canlı Haritanın Kaydedilmesi (.pcd)
+
+KISS-ICP çalışırken üretilen harita **RAM üzerindedir**. Kalıcı hale getirmek için Python kaydedici kullanılır.
+
+### Script: `harita_alici.py`
+
+* `/kiss/local_map` konusunu dinler
+* Haritayı **ASCII .pcd** olarak kaydeder
+
+### Çalıştırma (Yeni Terminal)
+
+```bash
 cd ~/harita_cikti
 python3 harita_alici.py
+```
 
-Nasıl Çalışır?
+### Beklenen Çıktı
 
-    Bu script /kiss/local_map konusunu dinler.
+```text
+Veri yakalandı!
+```
 
-    Siz aracı hareket ettirip harita güzelleştiğinde terminal ekranına "Veri yakalandı!" yazar.
+Oluşan dosya:
 
-    Haritayı otomatik olarak benim_haritam_***.pcd adıyla kaydeder.
+```text
+benim_haritam_XXX.pcd
+```
 
-    Önemli: Bu script haritayı doğrudan ASCII formatında kaydeder, böylece bir sonraki aşamada CloudCompare'de "Binary hatası" alma riskini en aza indirir.
-    
+---
 
- Adım 4: CloudCompare ile Temizlik 🧹
+## 4️⃣ CloudCompare ile Harita Temizleme 🧹
 
-    CloudCompare programını aç.
-    
-    gorsel:CloudCompreArayuz.png
+CloudCompare açılır ve `.pcd` dosyası içeri alınır.
 
-    O kaydettiğin benim_haritam_***.pcd dosyasını sürükleyip içine at.
+![CloudCompare](goruntuler/cloudcompare.png)
 
-    Üstteki Makas (Segment) ikonuna tıkla.
-    gorsel:Makas(Segment).png
+### Segment (Makas) Aracı
 
-    Gereksiz yerleri kes:
+![Makas](goruntuler/makas.png)
 
-        Tavanı kes (Navigasyon sadece yerdeki engelleri bilmeli).
+### Temizlik Kuralları
 
-        Yerdeki kablo yansımalarını veya boşluktaki hatalı noktaları temizle.
+* ❌ Tavan noktaları
+* ❌ Yerdeki yansımalar
+* ✅ Duvarlar
+* ✅ Sabit engeller
 
-        Sadece Duvarlar ve sabit engeller kalsın.
-        
-        silmek istedigin yerleri yeşil kenerlerin içine kareye aldiktan sonra sag ustten segment out bas sonra tike 
-gorsel: onay.png
+Silmek istediğin alanı **yeşil çerçeveye al → Segment Out → Onayla**
 
- Adım 5: Doğru Formatta Kaydet
- Temizlediğin parçayı seç ve File > Save de.
- İsim: temiz_harita.xyz yap. (Kodumuz bu ismi arıyor).
+![Onay](goruntuler/onay.png)
 
- Kayıt Türü: Listeden ASCII cloud (*.txt *.xyz ...) seç.
-(Sakın Binary veya PCD seçme, Python kodun okuyamaz!)
-Adım 5: 2D Haritaya Çevir 🔄
+---
 
-Şimdi terminale git ve o meşhur çevirici kodumuzu çalıştır:
+## 5️⃣ Doğru Formatla Kaydetme
+
+```text
+Dosya Adı   : temiz_harita.xyz
+Format      : ASCII cloud (*.xyz)
+```
+
+> ❗ Binary veya PCD seçme (Python okuyamaz)
+
+---
+
+## 6️⃣ 2D Haritaya Çevirme
+
+```bash
 cd ~/harita_cikti
 python3 harita_cevirici.py
-Sonuç: Ekranda "ISLEM BASARILI!" yazarsa, klasöründe yarisma_haritasi.pgm (Resim) oluşmuş demektir.
-ornek gorsel: ornek.png 
-çikti dosyalar: ciktiDosyalar.png
+```
 
-adim 6: gorselleştirme 
-yapmiş oldgun haritayi rivz ekrainda açma zamani geldi sirasi ile şu komutlari yazmani istiyoeum oncesinde açtigin butun terminalleri kapat ve sifirdan başla 
-1. Terminal: Gözleri Aç (Lidar)
+### Başarılı Çıktı
+
+```text
+ISLEM BASARILI!
+```
+
+Oluşan dosyalar:
+
+* `yarisma_haritasi.pgm`
+* `yarisma_haritasi.yaml`
+
+![Örnek](goruntuler/ornek.png)
+![Çıktılar](goruntuler/ciktiDosyalar.png)
+
+---
+
+## 7️⃣ RViz Üzerinde Haritayı Açma
+
+⚠️ Önce **tüm terminalleri kapat**
+
+### 1. Terminal – LiDAR
+
+```bash
 cd ~/catkin_ws
 source install/setup.bash
-ros2 launch rslidar_sdk start.py 
-2. Terminal: Beyni ve Haritayı Aç (Navigasyon)
+ros2 launch rslidar_sdk start.py
+```
 
-(Bu komut haritanı yükler, konum bulucuyu açar)
-cd ~/harita_cikti #robotaksi_navigasyon.launch.py nereye koyduysan oraya git
+### 2. Terminal – Navigasyon + Harita
+
+```bash
+cd ~/harita_cikti
 ros2 launch robotaksi_navigasyon.launch.py
-3. Terminal: Ekranı Aç (RViz) 
+```
+
+### 3. Terminal – RViz
+
+```bash
 rviz2
-açilacak ekran: rivzharita.png
-haritayi ekrana yansitmak için Yapacağın Tek Şey
-Sol alttan Add butonuna bas -> By Topic sekmesinden /map ve /scan ve /PointCloud2 ekle.
-Ekranın en tepesindeki "2D Pose Estimate" (Yeşil Ok) butonuna bas ve robot nerdeyse oraya tikla.
-harita yine gelmesse ve buyle bir ekran gelirse.
-goruntu: haritasizrivz.png 
-eklemiş oldugun /Map solunda olan oka tikla açilan yerdeki /Topic degişkenin solundaki oka tikla Reliability p. ve Durability p. onemli degişkenler biz Durability p. degiştircez şuan Volatile durumundan biz onu Transient Local cevircez boylce aşada verilmiş olan goruntuyu elde edicez 
-goruntu: haritalirivz.png
+```
+
+![RViz](goruntuler/rviz_harita.png)
+
+### RViz Ayarları
+
+* Add → By Topic
+
+  * `/map`
+  * `/scan`
+  * `/PointCloud2`
+
+* **2D Pose Estimate** ile robot pozisyonu seç
+
+---
+
+## ⚠️ Harita Görünmüyorsa (QoS Sorunu)
+
+![Harita Yok](goruntuler/rviz_harita_yok.png)
+
+### Çözüm
+
+`/Map` → **Durability Policy**
+
+```text
+Volatile  →  Transient Local
+```
+
+![Harita Var](goruntuler/rviz_harita_var.png)
+
+---
+
+## ✅ Sonuç
+
+Bu rehber ile:
+
+* LiDAR → ROS 2 veri akışı
+* SLAM (KISS-ICP)
+* Harita kaydı
+* Temizleme
+* 2D harita üretimi
+* RViz entegrasyonu
+
+**uçtan uca tamamlanmış olur.** 🚀
+
+---
+
+📌 **Not:** Görsellerin çalışması için hepsini `goruntuler/` klasörüne koyman yeterli.
