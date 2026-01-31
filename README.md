@@ -259,4 +259,3 @@ Bu rehber ile:
 * RViz entegrasyonu
 
 **uçtan uca tamamlanmış olur.** 🚀
-mmm
