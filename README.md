@@ -260,6 +260,3 @@ Bu rehber ile:
 
 **uçtan uca tamamlanmış olur.** 🚀
 
----
-
-📌 **Not:** Görsellerin çalışması için hepsini `goruntuler/` klasörüne koyman yeterli.
